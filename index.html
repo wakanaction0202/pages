@@ -32,6 +32,13 @@
                 <span id="charCount">0 文字</span>
                 <button id="clearBtn" type="button" class="text-btn">クリア</button>
             </div>
+            <div id="grammar" class="grammar" hidden>
+                <div class="grammar-header">
+                    <span class="grammar-title">文法チェック</span>
+                    <span id="grammarStatus" class="grammar-status"></span>
+                </div>
+                <ul id="grammarList" class="grammar-list"></ul>
+            </div>
         </section>
 
         <section class="panel output-panel" aria-live="polite">
@@ -43,7 +50,7 @@
         </section>
 
         <footer class="footer">
-            <small>翻訳エンジン: MyMemory API (無料枠)</small>
+            <small>翻訳: MyMemory API / 文法: LanguageTool API (無料枠)</small>
         </footer>
     </main>
 
@@ -57,12 +64,16 @@
         const charCount = document.getElementById('charCount');
         const clearBtn = document.getElementById('clearBtn');
         const copyBtn = document.getElementById('copyBtn');
+        const grammarEl = document.getElementById('grammar');
+        const grammarListEl = document.getElementById('grammarList');
+        const grammarStatusEl = document.getElementById('grammarStatus');
 
         const DEBOUNCE_MS = 450;
         const MAX_CHARS = 500;
 
         let debounceTimer = null;
-        let activeController = null;
+        let translateController = null;
+        let grammarController = null;
         let lastTranslated = '';
 
         function detectLang(text) {
@@ -91,9 +102,9 @@
         }
 
         async function translate(text) {
-            if (activeController) activeController.abort();
+            if (translateController) translateController.abort();
             const controller = new AbortController();
-            activeController = controller;
+            translateController = controller;
 
             const src = detectLang(text);
             const dst = src === 'ja' ? 'en' : 'ja';
@@ -118,13 +129,112 @@
             }
         }
 
+        function setGrammarStatus(text, kind) {
+            grammarStatusEl.textContent = text || '';
+            grammarStatusEl.dataset.kind = kind || '';
+        }
+
+        function renderGrammarMatches(snapshot, matches) {
+            grammarListEl.innerHTML = '';
+            if (!matches.length) {
+                setGrammarStatus('問題は見つかりませんでした', 'ok');
+                return;
+            }
+            setGrammarStatus(matches.length + ' 件の指摘', 'warn');
+
+            for (const m of matches) {
+                const li = document.createElement('li');
+                li.className = 'grammar-item';
+
+                const msg = document.createElement('div');
+                msg.className = 'grammar-msg';
+                msg.textContent = m.shortMessage || m.message || '指摘あり';
+                li.appendChild(msg);
+
+                const snippet = document.createElement('div');
+                snippet.className = 'grammar-snippet';
+                const before = snapshot.slice(Math.max(0, m.offset - 20), m.offset);
+                const bad = snapshot.slice(m.offset, m.offset + m.length);
+                const after = snapshot.slice(m.offset + m.length, m.offset + m.length + 20);
+                snippet.append(
+                    document.createTextNode((m.offset > 20 ? '…' : '') + before),
+                );
+                const mark = document.createElement('mark');
+                mark.textContent = bad;
+                snippet.appendChild(mark);
+                snippet.append(
+                    document.createTextNode(after + (m.offset + m.length + 20 < snapshot.length ? '…' : '')),
+                );
+                li.appendChild(snippet);
+
+                const reps = (m.replacements || []).slice(0, 3);
+                if (reps.length) {
+                    const sugWrap = document.createElement('div');
+                    sugWrap.className = 'grammar-suggestions';
+                    for (const r of reps) {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'suggestion';
+                        btn.textContent = r.value;
+                        btn.addEventListener('click', () => {
+                            if (inputEl.value !== snapshot) {
+                                setGrammarStatus('テキストが変更されたため再チェックします', 'warn');
+                                return;
+                            }
+                            inputEl.value = snapshot.slice(0, m.offset) + r.value
+                                + snapshot.slice(m.offset + m.length);
+                            inputEl.dispatchEvent(new Event('input'));
+                        });
+                        sugWrap.appendChild(btn);
+                    }
+                    li.appendChild(sugWrap);
+                }
+
+                grammarListEl.appendChild(li);
+            }
+        }
+
+        async function checkGrammar(text) {
+            if (grammarController) grammarController.abort();
+            const controller = new AbortController();
+            grammarController = controller;
+
+            const src = detectLang(text);
+            const ltLang = src === 'ja' ? 'ja-JP' : 'en-US';
+
+            grammarEl.hidden = false;
+            setGrammarStatus(src === 'ja' ? 'チェック中... (日本語は限定対応)' : 'チェック中...', 'loading');
+
+            const body = new URLSearchParams();
+            body.append('text', text);
+            body.append('language', ltLang);
+
+            try {
+                const res = await fetch('https://api.languagetool.org/v2/check', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: body.toString(),
+                    signal: controller.signal,
+                });
+                if (res.status === 429) throw new Error('レート制限 (20req/分)');
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                renderGrammarMatches(text, data.matches || []);
+            } catch (err) {
+                if (err.name === 'AbortError') return;
+                grammarListEl.innerHTML = '';
+                setGrammarStatus('チェック失敗: ' + err.message, 'error');
+            }
+        }
+
         function onInput() {
             const text = inputEl.value;
             charCount.textContent = text.length + ' 文字' + (text.length > MAX_CHARS ? ' (上限超過)' : '');
             updateLabels(text);
 
             if (debounceTimer) clearTimeout(debounceTimer);
-            if (activeController) { activeController.abort(); activeController = null; }
+            if (translateController) { translateController.abort(); translateController = null; }
+            if (grammarController) { grammarController.abort(); grammarController = null; }
 
             const trimmed = text.trim();
             if (!trimmed) {
@@ -132,6 +242,9 @@
                 lastTranslated = '';
                 copyBtn.disabled = true;
                 setStatus('入力するとここに翻訳が表示されます');
+                grammarEl.hidden = true;
+                grammarListEl.innerHTML = '';
+                setGrammarStatus('');
                 return;
             }
             if (trimmed.length > MAX_CHARS) {
@@ -140,7 +253,10 @@
             }
 
             setStatus('入力待機中...', 'pending');
-            debounceTimer = setTimeout(() => translate(trimmed), DEBOUNCE_MS);
+            debounceTimer = setTimeout(() => {
+                translate(trimmed);
+                checkGrammar(trimmed);
+            }, DEBOUNCE_MS);
         }
 
         clearBtn.addEventListener('click', () => {

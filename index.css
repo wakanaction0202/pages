@@ -137,6 +137,94 @@ textarea::placeholder {
 .status[data-kind="loading"],
 .status[data-kind="pending"] { color: var(--accent); }
 
+.grammar {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+}
+
+.grammar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    margin-bottom: 8px;
+}
+
+.grammar-title {
+    font-weight: 600;
+    color: var(--text);
+}
+
+.grammar-status {
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+
+.grammar-status[data-kind="ok"] { color: var(--ok); }
+.grammar-status[data-kind="error"] { color: var(--error); }
+.grammar-status[data-kind="warn"] { color: #b06000; }
+.grammar-status[data-kind="loading"] { color: var(--accent); }
+
+.grammar-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.grammar-item {
+    background: rgba(176, 96, 0, 0.06);
+    border-left: 3px solid #d09000;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 0.9rem;
+}
+
+.grammar-msg {
+    color: var(--text);
+    margin-bottom: 4px;
+}
+
+.grammar-snippet {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.85rem;
+    color: var(--muted);
+    word-break: break-word;
+    margin-bottom: 6px;
+}
+
+.grammar-snippet mark {
+    background: rgba(208, 144, 0, 0.35);
+    color: inherit;
+    padding: 0 2px;
+    border-radius: 3px;
+}
+
+.grammar-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.suggestion {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: none;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+
+.suggestion:hover {
+    background: var(--accent);
+    color: #fff;
+}
+
 .footer {
     text-align: center;
     color: var(--muted);
@@ -167,4 +255,6 @@ textarea::placeholder {
         --accent-soft: #1e2a44;
     }
     textarea::placeholder { color: #6b7280; }
+    .grammar-item { background: rgba(208, 144, 0, 0.10); }
+    .grammar-status[data-kind="warn"] { color: #e0a040; }
 }
