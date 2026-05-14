@@ -10,11 +10,10 @@
 <body>
     <main class="app">
         <header class="header">
-            <h1>リアルタイム翻訳</h1>
             <div class="lang-row">
-                <span id="srcLabel" class="lang-chip">入力: 自動判定</span>
-                <span class="arrow" aria-hidden="true">→</span>
-                <span id="dstLabel" class="lang-chip">翻訳先: ―</span>
+                <span id="srcLabel" class="lang-chip">自動判定</span>
+                <span class="arrow" aria-hidden="true">⇄</span>
+                <span id="dstLabel" class="lang-chip">―</span>
             </div>
         </header>
 
@@ -22,12 +21,12 @@
             <label for="input" class="visually-hidden">入力テキスト</label>
             <textarea
                 id="input"
-                placeholder="ここに英語または日本語を入力してください..."
+                placeholder="テキストを入力"
                 autocomplete="off"
                 autocorrect="off"
                 autocapitalize="off"
                 spellcheck="false"
-                rows="6"></textarea>
+                rows="3"></textarea>
             <div class="meta">
                 <span id="charCount">0 文字</span>
                 <button id="clearBtn" type="button" class="text-btn">クリア</button>
@@ -91,14 +90,14 @@
 
         function updateLabels(text) {
             if (!text.trim()) {
-                srcLabel.textContent = '入力: 自動判定';
-                dstLabel.textContent = '翻訳先: ―';
+                srcLabel.textContent = '自動判定';
+                dstLabel.textContent = '―';
                 return;
             }
             const src = detectLang(text);
             const dst = src === 'ja' ? 'en' : 'ja';
-            srcLabel.textContent = '入力: ' + langName(src);
-            dstLabel.textContent = '翻訳先: ' + langName(dst);
+            srcLabel.textContent = langName(src);
+            dstLabel.textContent = langName(dst);
         }
 
         async function translate(text) {
