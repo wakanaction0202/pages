@@ -9,14 +9,6 @@
 </head>
 <body>
     <main class="app">
-        <header class="header">
-            <div class="lang-row">
-                <span id="srcLabel" class="lang-chip">自動判定</span>
-                <span class="arrow" aria-hidden="true">⇄</span>
-                <span id="dstLabel" class="lang-chip">―</span>
-            </div>
-        </header>
-
         <section class="panel input-panel">
             <label for="input" class="visually-hidden">入力テキスト</label>
             <textarea
@@ -58,8 +50,6 @@
         const inputEl = document.getElementById('input');
         const outputEl = document.getElementById('output');
         const statusEl = document.getElementById('status');
-        const srcLabel = document.getElementById('srcLabel');
-        const dstLabel = document.getElementById('dstLabel');
         const charCount = document.getElementById('charCount');
         const clearBtn = document.getElementById('clearBtn');
         const copyBtn = document.getElementById('copyBtn');
@@ -79,25 +69,9 @@
             return /[぀-ヿ㐀-鿿ｦ-ﾟ]/.test(text) ? 'ja' : 'en';
         }
 
-        function langName(code) {
-            return code === 'ja' ? '日本語' : '英語';
-        }
-
         function setStatus(message, kind) {
             statusEl.textContent = message;
             statusEl.dataset.kind = kind || '';
-        }
-
-        function updateLabels(text) {
-            if (!text.trim()) {
-                srcLabel.textContent = '自動判定';
-                dstLabel.textContent = '―';
-                return;
-            }
-            const src = detectLang(text);
-            const dst = src === 'ja' ? 'en' : 'ja';
-            srcLabel.textContent = langName(src);
-            dstLabel.textContent = langName(dst);
         }
 
         async function translate(text) {
@@ -218,7 +192,11 @@
                 if (res.status === 429) throw new Error('レート制限 (20req/分)');
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 const data = await res.json();
-                renderGrammarMatches(text, data.matches || []);
+                const filtered = (data.matches || []).filter((m) => {
+                    const catId = m.rule && m.rule.category && m.rule.category.id;
+                    return catId !== 'CASING';
+                });
+                renderGrammarMatches(text, filtered);
             } catch (err) {
                 if (err.name === 'AbortError') return;
                 grammarListEl.innerHTML = '';
@@ -229,7 +207,6 @@
         function onInput() {
             const text = inputEl.value;
             charCount.textContent = text.length + ' 文字' + (text.length > MAX_CHARS ? ' (上限超過)' : '');
-            updateLabels(text);
 
             if (debounceTimer) clearTimeout(debounceTimer);
             if (translateController) { translateController.abort(); translateController = null; }
