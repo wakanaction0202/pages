@@ -150,12 +150,23 @@
                         btn.className = 'suggestion';
                         btn.textContent = r.value;
                         btn.addEventListener('click', () => {
-                            if (inputEl.value !== snapshot) {
-                                setGrammarStatus('テキストが変更されたため再チェックします', 'warn');
-                                return;
+                            const current = inputEl.value;
+                            const expected = snapshot.slice(m.offset, m.offset + m.length);
+                            let next;
+                            if (current.slice(m.offset, m.offset + m.length) === expected) {
+                                next = current.slice(0, m.offset) + r.value
+                                    + current.slice(m.offset + m.length);
+                            } else {
+                                const idx = current.indexOf(expected);
+                                if (idx < 0) {
+                                    setGrammarStatus('該当箇所が見つかりません（再チェック中）', 'warn');
+                                    return;
+                                }
+                                next = current.slice(0, idx) + r.value
+                                    + current.slice(idx + expected.length);
                             }
-                            inputEl.value = snapshot.slice(0, m.offset) + r.value
-                                + snapshot.slice(m.offset + m.length);
+                            inputEl.value = next;
+                            inputEl.focus();
                             inputEl.dispatchEvent(new Event('input'));
                         });
                         sugWrap.appendChild(btn);
